@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Fondo oscuro redondeado -->
+    <path
+        android:fillColor="#0B1220"
+        android:pathData="M24,6 L84,6 C93.94,6 102,14.06 102,24 L102,84 C102,93.94 93.94,102 84,102 L24,102 C14.06,102 6,93.94 6,84 L6,24 C6,14.06 14.06,6 24,6 Z" />
+
+    <!-- Marco interior sutil -->
+    <path
+        android:fillColor="#111D33"
+        android:strokeColor="#1E3A5F"
+        android:strokeWidth="2.5"
+        android:pathData="M26,12 L82,12 C89.73,12 96,18.27 96,26 L96,82 C96,89.73 89.73,96 82,96 L26,96 C18.27,96 12,89.73 12,82 L12,26 C12,18.27 18.27,12 26,12 Z" />
+
+    <!-- Anillo radar escudo -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0EA5E9"
+        android:strokeAlpha="0.35"
+        android:strokeWidth="2.2"
+        android:pathData="M54,18 A36,36 0 1,1 53.99,18 Z" />
+
+    <!-- Pantalla TV estilizada -->
+    <path
+        android:fillColor="#0F203A"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="4.2"
+        android:strokeLineJoin="round"
+        android:pathData="M24,33 L84,33 C87.3,33 90,35.7 90,39 L90,69 C90,72.3 87.3,75 84,75 L24,75 C20.7,75 18,72.3 18,69 L18,39 C18,35.7 20.7,33 24,33 Z" />
+
+    <!-- Base soporte TV -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M48,76 L60,76 L62,82 L46,82 Z" />
+    <path
+        android:fillColor="#0EA5E9"
+        android:pathData="M34,82 L74,82 C75.66,82 77,83.34 77,85 C77,86.66 75.66,88 74,88 L34,88 C32.34,88 31,86.66 31,85 C31,83.34 32.34,82 34,82 Z" />
+
+    <!-- Pulso de optimización RAM en verde esmeralda -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22C55E"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M25,54 L36,54 L42,42 L49,66 L57,38 L64,59 L69,54 L83,54" />
+
+    <!-- Indicador de vigilancia Wi-Fi superior -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M43,26 C49,21 59,21 65,26" />
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M54,28 A2.6,2.6 0 1,1 53.99,28 Z" />
+</vector>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vtv_bg_outer">#070B14</color>
+    <color name="vtv_bg_canvas">#0B1220</color>
+    <color name="vtv_surface">#111A2C</color>
+    <color name="vtv_surface_alt">#162238</color>
+    <color name="vtv_border">#1E2C45</color>
+    <color name="vtv_accent">#38BDF8</color>
+    <color name="vtv_ok">#22C55E</color>
+    <color name="vtv_warn">#F59E0B</color>
+    <color name="vtv_bad">#F43F5E</color>
+    <color name="vtv_text_primary">#F1F5F9</color>
+    <color name="vtv_text_muted">#94A3B8</color>
+</resources>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+
+    <!-- Fondo base -->
+    <path
+        android:fillColor="#0B1220"
+        android:pathData="M0,0 L320,0 L320,180 L0,180 Z" />
+
+    <!-- Franja geométrica sutil -->
+    <path
+        android:fillColor="#111C31"
+        android:pathData="M0,0 L190,0 L145,180 L0,180 Z" />
+
+    <!-- Borde cian discreto -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1E3A5F"
+        android:strokeWidth="3"
+        android:pathData="M8,8 L312,8 L312,172 L8,172 Z" />
+
+    <!-- Emblema TV centrado izquierda -->
+    <path
+        android:fillColor="#0F203A"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="5"
+        android:strokeLineJoin="round"
+        android:pathData="M44,48 L124,48 C128.4,48 132,51.6 132,56 L132,108 C132,112.4 128.4,116 124,116 L44,116 C39.6,116 36,112.4 36,108 L36,56 C36,51.6 39.6,48 44,48 Z" />
+
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M74,118 L94,118 L97,127 L71,127 Z" />
+    <path
+        android:fillColor="#0EA5E9"
+        android:pathData="M56,127 L112,127 C114.2,127 116,128.8 116,131 C116,133.2 114.2,135 112,135 L56,135 C53.8,135 52,133.2 52,131 C52,128.8 53.8,127 56,127 Z" />
+
+    <!-- Pulso esmeralda dentro del monitor -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22C55E"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M45,82 L60,82 L68,64 L78,100 L88,58 L97,90 L105,82 L123,82" />
+
+    <!-- Barras de estabilidad Wi-Fi y RAM a la derecha -->
+    <path android:fillColor="#1E3A5F" android:pathData="M168,112 L182,112 L182,134 L168,134 Z" />
+    <path android:fillColor="#0EA5E9" android:pathData="M192,98 L206,98 L206,134 L192,134 Z" />
+    <path android:fillColor="#38BDF8" android:pathData="M216,80 L230,80 L230,134 L216,134 Z" />
+    <path android:fillColor="#22C55E" android:pathData="M240,62 L254,62 L254,134 L240,134 Z" />
+    <path android:fillColor="#22C55E" android:pathData="M264,50 L278,50 L278,134 L264,134 Z" />
+
+    <!-- Arcos de señal -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M168,58 C184,42 208,42 224,58" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22C55E"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M178,68 C189,58 203,58 214,68" />
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M196,76 A4,4 0 1,1 195.99,76 Z" />
+</vector>

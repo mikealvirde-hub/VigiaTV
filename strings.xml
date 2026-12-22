@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VigíaTV</string>
+    <string name="accessibility_service_label">VigíaTV Asistente</string>
+    <string name="accessibility_service_desc">Detecta cuando sales de una aplicación para optimizar RAM y, únicamente si activas el modo Forzar detención asistido, pulsa Forzar detención en la pantalla de información de la app.</string>
+</resources>
