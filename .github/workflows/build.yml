@@ -1,0 +1,107 @@
+name: Build VigiaTV APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Compilar VigiaTV (Android 7.1.2 / API 25)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Preparar estructura Android desde archivos planos
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/java/com/mike/vigiatv
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
+
+          # Validar que existan todos los archivos esenciales
+          for req in settings.gradle build.gradle gradle.properties app_build.gradle proguard-rules.pro AndroidManifest.xml strings.xml colors.xml styles.xml accessibility_service_config.xml ic_vigiatv_launcher.xml ic_vigiatv_notif.xml tv_banner.xml Models.kt PrefsStore.kt SystemMetrics.kt WifiMonitor.kt RamOptimizer.kt BootReceiver.kt VigiatvAccessibilityService.kt VigiatvService.kt TvViews.kt MainActivity.kt; do
+            if [ ! -f "$req" ]; then
+              echo "ERROR: Falta el archivo plano requerido: $req"
+              exit 1
+            fi
+          done
+
+          # Mover archivos del módulo app (manteniendo raíz limpia para Gradle)
+          mv app_build.gradle app/build.gradle
+          mv proguard-rules.pro app/proguard-rules.pro
+          mv AndroidManifest.xml app/src/main/AndroidManifest.xml
+
+          # Recursos XML y vectores
+          mv strings.xml colors.xml styles.xml app/src/main/res/values/
+          mv accessibility_service_config.xml app/src/main/res/xml/
+          mv ic_vigiatv_launcher.xml ic_vigiatv_notif.xml tv_banner.xml app/src/main/res/drawable/
+
+          # Fuentes Kotlin
+          mv *.kt app/src/main/java/com/mike/vigiatv/
+
+          echo "Estructura generada:"
+          find app -maxdepth 6 | sort
+
+      - name: Verificar y preparar Android SDK 34
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+
+          SDKMANAGER=""
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          fi
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: No se encontró sdkmanager en $SDK_ROOT"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Configurar Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compilar APK Debug
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Verificar APK con aapt2
+        run: |
+          set -euo pipefail
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: No se generó $APK_PATH"
+            exit 1
+          fi
+          AAPT2="$ANDROID_HOME/build-tools/34.0.0/aapt2"
+          if [ -x "$AAPT2" ]; then
+            echo "=== Metadatos APK ==="
+            "$AAPT2" dump badging "$APK_PATH" | head -n 30
+          fi
+          cp "$APK_PATH" "VigiaTV-v1.0.0-JVC-SI49US.apk"
+          ls -lh "VigiaTV-v1.0.0-JVC-SI49US.apk"
+
+      - name: Subir APK compilado como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: VigiaTV-APK
+          path: VigiaTV-v1.0.0-JVC-SI49US.apk
+          if-no-files-found: error
