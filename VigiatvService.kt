@@ -9,6 +9,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -18,6 +25,7 @@ import android.os.Looper
 import android.provider.Settings
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 
 class VigiatvService : Service() {
 
@@ -28,20 +36,75 @@ class VigiatvService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+    private val pingInFlight = AtomicBoolean(false)
+    private val optimizeInFlight = AtomicBoolean(false)
 
     private var lastObservedFgPkg: String? = null
     private var pendingExitPkg: String? = null
     private var consecutivePingFailures = 0
     private var wifiReceiverRegistered = false
+    private var cachedNotifBitmap: Bitmap? = null
+
+    @Volatile
     private var isDestroyed = false
 
     private fun runAsync(task: () -> Unit) {
         if (isDestroyed || worker.isShutdown) return
         try {
-            runAsync {
-                if (!isDestroyed) task()
+            worker.execute {
+                if (!isDestroyed) {
+                    try {
+                        task()
+                    } catch (e: Exception) {
+                        try {
+                            prefs.addLog("SYS", "Aviso en tarea: ${e.javaClass.simpleName}")
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
             }
         } catch (_: RejectedExecutionException) {
+        }
+    }
+
+    private fun runWifiSampleAsync(checkRecovery: Boolean) {
+        if (!pingInFlight.compareAndSet(false, true)) return
+        runAsync {
+            try {
+                val snap = wifiMonitor.sample(runPingProbe = true)
+                latestWifi = snap
+                recordPingPoint(snap)
+                if (checkRecovery) {
+                    handleWifiRecoveryIfNeeded(prefs.loadSettings(), snap)
+                }
+                broadcastState()
+            } finally {
+                pingInFlight.set(false)
+            }
+        }
+    }
+
+    private fun runOptimizationAsync(reason: String, alsoSampleWifi: Boolean) {
+        if (!optimizeInFlight.compareAndSet(false, true)) return
+        runAsync {
+            try {
+                val fg = currentForegroundPkg()
+                optimizer.optimizeAllEligible(reason, fg)
+                latestRam = metrics.readRam()
+                if (alsoSampleWifi && pingInFlight.compareAndSet(false, true)) {
+                    try {
+                        val wifiSnap = wifiMonitor.sample(runPingProbe = true)
+                        latestWifi = wifiSnap
+                        recordPingPoint(wifiSnap)
+                    } finally {
+                        pingInFlight.set(false)
+                    }
+                }
+                updateNotificationIfNeeded(prefs.loadSettings())
+                broadcastState()
+            } finally {
+                optimizeInFlight.set(false)
+            }
         }
     }
 
@@ -51,12 +114,7 @@ class VigiatvService : Service() {
             if (action == WifiManager.NETWORK_STATE_CHANGED_ACTION ||
                 action == WifiManager.WIFI_STATE_CHANGED_ACTION
             ) {
-                runAsync {
-                    val snap = wifiMonitor.sample(runPingProbe = true)
-                    latestWifi = snap
-                    recordPingPoint(snap)
-                    broadcastState()
-                }
+                runWifiSampleAsync(checkRecovery = false)
             }
         }
     }
@@ -66,13 +124,7 @@ class VigiatvService : Service() {
             if (isDestroyed) return
             val s = prefs.loadSettings()
             if (s.serviceEnabled && s.cycleMinutes > 0) {
-                runAsync {
-                    val fg = currentForegroundPkg()
-                    optimizer.optimizeAllEligible("Ciclo ${s.cycleMinutes} min", fg)
-                    latestRam = metrics.readRam()
-                    updateNotificationIfNeeded(s)
-                    broadcastState()
-                }
+                runOptimizationAsync("Ciclo ${s.cycleMinutes} min", alsoSampleWifi = false)
                 scheduleNextCycle(s)
             }
         }
@@ -99,13 +151,7 @@ class VigiatvService : Service() {
             if (isDestroyed) return
             val s = prefs.loadSettings()
             if (s.serviceEnabled) {
-                runAsync {
-                    val snap = wifiMonitor.sample(runPingProbe = true)
-                    latestWifi = snap
-                    recordPingPoint(snap)
-                    handleWifiRecoveryIfNeeded(s, snap)
-                    broadcastState()
-                }
+                runWifiSampleAsync(checkRecovery = true)
             }
             val delay = if (uiVisible) 3000L else 25_000L
             mainHandler.postDelayed(this, delay)
@@ -116,16 +162,14 @@ class VigiatvService : Service() {
         if (isDestroyed) return@Runnable
         val s = prefs.loadSettings()
         if (!s.serviceEnabled) return@Runnable
-        runAsync {
-            val fg = currentForegroundPkg()
-            optimizer.optimizeAllEligible("Inicio automático TV", fg)
-            latestRam = metrics.readRam()
-            val wifiSnap = wifiMonitor.sample(runPingProbe = true)
-            latestWifi = wifiSnap
-            recordPingPoint(wifiSnap)
-            updateNotificationIfNeeded(s)
-            broadcastState()
-        }
+        runOptimizationAsync("Inicio automático TV", alsoSampleWifi = true)
+    }
+
+    private val autoOpenOptimizeRunnable = Runnable {
+        if (isDestroyed) return@Runnable
+        val s = prefs.loadSettings()
+        if (!s.serviceEnabled || !s.autoStartOnOpen) return@Runnable
+        runOptimizationAsync("Activación al abrir", alsoSampleWifi = true)
     }
 
     private val delayedExitCleanRunnable = Runnable {
@@ -175,7 +219,7 @@ class VigiatvService : Service() {
         updateNotificationIfNeeded(s)
         scheduleNextCycle(s)
         mainHandler.postDelayed(monitorRunnable, 3000L)
-        mainHandler.postDelayed(bgWifiWatchRunnable, 1200L)
+        mainHandler.postDelayed(bgWifiWatchRunnable, 1500L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -192,25 +236,13 @@ class VigiatvService : Service() {
 
         if (action == VigiaActions.ACTION_RUN_NOW) {
             val reason = intent.getStringExtra(VigiaActions.EXTRA_REASON) ?: "Optimización manual"
-            runAsync {
-                val fg = currentForegroundPkg()
-                optimizer.optimizeAllEligible(reason, fg)
-                latestRam = metrics.readRam()
-                updateNotificationIfNeeded(prefs.loadSettings())
-                broadcastState()
-            }
+            runOptimizationAsync(reason, alsoSampleWifi = false)
             scheduleNextCycle(s)
             return START_STICKY
         }
 
         if (action == VigiaActions.ACTION_PING_NOW) {
-            runAsync {
-                val snap = wifiMonitor.sample(runPingProbe = true)
-                latestWifi = snap
-                recordPingPoint(snap)
-                handleWifiRecoveryIfNeeded(prefs.loadSettings(), snap)
-                broadcastState()
-            }
+            runWifiSampleAsync(checkRecovery = true)
             return START_STICKY
         }
 
@@ -238,24 +270,14 @@ class VigiatvService : Service() {
         } else if (autoOpen && s.serviceEnabled && s.autoStartOnOpen) {
             val sinceLast = System.currentTimeMillis() - prefs.getLastCleanAtMs()
             if (sinceLast > 12_000L) {
-                runAsync {
-                    val fg = currentForegroundPkg()
-                    optimizer.optimizeAllEligible("Activación al abrir", fg)
-                    latestRam = metrics.readRam()
-                    val wifiSnap = wifiMonitor.sample(runPingProbe = true)
-                    latestWifi = wifiSnap
-                    recordPingPoint(wifiSnap)
-                    updateNotificationIfNeeded(prefs.loadSettings())
-                    broadcastState()
-                }
+                mainHandler.removeCallbacks(autoOpenOptimizeRunnable)
+                mainHandler.postDelayed(autoOpenOptimizeRunnable, 1500L)
             } else {
                 runAsync {
                     latestRam = metrics.readRam()
-                    val wifiSnap = wifiMonitor.sample(runPingProbe = true)
-                    latestWifi = wifiSnap
-                    recordPingPoint(wifiSnap)
                     broadcastState()
                 }
+                runWifiSampleAsync(checkRecovery = false)
             }
             scheduleNextCycle(s)
         }
@@ -379,9 +401,43 @@ class VigiatvService : Service() {
         }
     }
 
+    private fun createNotifBitmap(): Bitmap {
+        cachedNotifBitmap?.let { if (!it.isRecycled) return it }
+        val bmp = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 3.8f
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(RectF(4f, 11f, 44f, 36f), 4f, 4f, stroke)
+        canvas.drawRoundRect(RectF(15f, 39f, 33f, 43f), 2f, 2f, fill)
+        val pulse = Path().apply {
+            moveTo(9f, 24f)
+            lineTo(15f, 24f)
+            lineTo(19f, 17f)
+            lineTo(24f, 31f)
+            lineTo(29f, 16f)
+            lineTo(33f, 27f)
+            lineTo(39f, 24f)
+        }
+        canvas.drawPath(pulse, stroke)
+        cachedNotifBitmap = bmp
+        return bmp
+    }
+
     private fun updateNotificationIfNeeded(s: AppSettings) {
         if (!s.showNotification || !s.serviceEnabled) {
-            stopForeground(true)
+            try {
+                stopForeground(true)
+            } catch (_: Throwable) {
+            }
             return
         }
         try {
@@ -412,15 +468,24 @@ class VigiatvService : Service() {
             } else {
                 "Wi-Fi sin red"
             }
+            // Usar Bitmap rasterizado (Icon API 23+) para evitar fallos de VectorDrawable en SystemUI TV API 25
+            if (Build.VERSION.SDK_INT >= 23) {
+                try {
+                    builder.setSmallIcon(Icon.createWithBitmap(createNotifBitmap()))
+                } catch (_: Throwable) {
+                    builder.setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+                }
+            } else {
+                builder.setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            }
             val notification = builder
-                .setSmallIcon(R.drawable.ic_vigiatv_notif)
                 .setContentTitle("VigíaTV activo · RAM ${latestRam.usedPercent}%")
                 .setContentText("${latestRam.availMb} MB libres · $wifiLabel")
                 .setOngoing(true)
                 .setContentIntent(pendingIntent)
                 .build()
             startForeground(NOTIF_ID, notification)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
         }
     }
 
@@ -446,9 +511,11 @@ class VigiatvService : Service() {
                 unregisterReceiver(wifiStateReceiver)
             } catch (_: Exception) {
             }
+            wifiReceiverRegistered = false
         }
         wifiMonitor.releaseLocks()
         worker.shutdownNow()
+        cachedNotifBitmap = null
         super.onDestroy()
     }
 

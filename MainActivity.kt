@@ -29,6 +29,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 class MainActivity : Activity() {
 
@@ -107,6 +108,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = PrefsStore(this)
         metrics = SystemMetrics(this)
+        installCrashRecorder()
 
         rootFrame = FrameLayout(this).apply {
             setBackgroundColor(TvPalette.BG_OUTER)
@@ -129,8 +131,12 @@ class MainActivity : Activity() {
                         scale = minOf(w.toFloat() / 1280f, h.toFloat() / 720f).coerceAtLeast(0.4f)
                         layoutBuilt = true
                         buildFullInterface()
-                        startServiceAuto()
-                        reloadAppsAsync(renderAfter = false)
+                        rootFrame.post {
+                            if (!isFinishing && !isDestroyed) {
+                                startServiceAuto()
+                                reloadAppsAsync(renderAfter = false)
+                            }
+                        }
                     }
                     rootFrame.viewTreeObserver.removeOnGlobalLayoutListener(this)
                 }
@@ -1215,7 +1221,7 @@ class MainActivity : Activity() {
         hwBox.addView(makeText("Pantalla real: ${realWidthPx} × ${realHeightPx} px · ${dm.densityDpi} dpi", 12f, TvPalette.TEXT_PRIMARY, false))
         hwBox.addView(makeText("Almacenamiento: ${metrics.readStorageSummary()}", 12f, TvPalette.TEXT_PRIMARY, false))
         hwBox.addView(spacerV(8))
-        hwBox.addView(makeText("VigíaTV v1.0.0 · creador: Mike \uD83D\uDC3B", 12f, TvPalette.OK, true))
+        hwBox.addView(makeText("VigíaTV v1.0.1 · creador: Mike \uD83D\uDC3B", 12f, TvPalette.OK, true))
         left.addView(hwBox)
 
         root.addView(left)
@@ -1403,15 +1409,37 @@ class MainActivity : Activity() {
         cd.text = String.format(Locale.US, "%02d:%02d", mins, secs)
     }
 
+    private fun installCrashRecorder() {
+        try {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                try {
+                    val cause = throwable.cause?.javaClass?.simpleName ?: ""
+                    val top = throwable.stackTrace.firstOrNull()?.let { "${it.fileName}:${it.lineNumber}" } ?: ""
+                    prefs.addLog("SYS", "Fallo: ${throwable.javaClass.simpleName} ${cause} ${top}".trim())
+                } catch (_: Throwable) {
+                }
+                previous?.uncaughtException(thread, throwable)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun reloadAppsAsync(renderAfter: Boolean) {
-        bgLoader.execute {
-            val list = metrics.listManagedApps(prefs.getExcludedPackages())
-            runOnUiThread {
-                cachedApps = list
-                if (renderAfter && currentTab == 1) {
-                    renderCurrentTab()
+        if (bgLoader.isShutdown) return
+        try {
+            bgLoader.execute {
+                val list = metrics.listManagedApps(prefs.getExcludedPackages())
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        cachedApps = list
+                        if (renderAfter && currentTab == 1) {
+                            renderCurrentTab()
+                        }
+                    }
                 }
             }
+        } catch (_: RejectedExecutionException) {
         }
     }
 

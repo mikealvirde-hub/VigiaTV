@@ -276,7 +276,14 @@ class SystemMetrics(private val context: Context) {
             "com.google.android.gms",
             "com.google.android.gsf",
             "com.google.android.inputmethod.",
-            "com.google.android.tts"
+            "com.google.android.tts",
+            "com.google.android.leanbacklauncher",
+            "com.google.android.tvlauncher",
+            "com.android.tv",
+            "com.droidlivetv",
+            "com.mediatek.",
+            "com.hisilicon.",
+            "com.allwinner."
         )
     }
 }

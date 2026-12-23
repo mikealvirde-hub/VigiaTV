@@ -96,12 +96,12 @@ jobs:
             echo "=== Metadatos APK ==="
             "$AAPT2" dump badging "$APK_PATH" | head -n 30
           fi
-          cp "$APK_PATH" "VigiaTV-v1.0.0-JVC-SI49US.apk"
-          ls -lh "VigiaTV-v1.0.0-JVC-SI49US.apk"
+          cp "$APK_PATH" "VigiaTV-v1.0.1-JVC-SI49US.apk"
+          ls -lh "VigiaTV-v1.0.1-JVC-SI49US.apk"
 
       - name: Subir APK compilado como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: VigiaTV-APK
-          path: VigiaTV-v1.0.0-JVC-SI49US.apk
+          path: VigiaTV-v1.0.1-JVC-SI49US.apk
           if-no-files-found: error
